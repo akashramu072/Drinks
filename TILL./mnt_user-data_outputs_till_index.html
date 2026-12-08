@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Till - Take Bottles</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Till Take">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1d1d1b;--mut:#6b6b66;--ac:#b4571b;--ln:#e3dfd5;--ok:#1f7a3d;--bad:#b3261e;--bl:#1d5fb4;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#171614;--card:#23211e;--tx:#f1efe9;--mut:#a09d94;--ac:#e8934f;--ln:#38352f;--ok:#5fcf84;--bad:#ff8a80;--bl:#7ab3ff}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:640px;margin:0 auto;padding:14px}
+h1{font-size:21px;margin:2px 0 10px}
+h2{font-size:16px;margin:0 0 8px}
+[hidden]{display:none!important}
+.card{background:var(--card);border:1px solid var(--ln);border-radius:14px;padding:12px;margin-bottom:12px}
+label{font-size:12px;color:var(--mut);display:block;margin-bottom:2px}
+input,select{width:100%;padding:10px;border:1px solid var(--ln);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px;font-family:inherit}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button{font-family:inherit;cursor:pointer}
+.b{border:0;background:var(--ac);color:#fff;border-radius:10px;font-size:16px;padding:12px 14px;font-weight:600}
+.b.f{width:100%}.b.g{background:transparent;color:var(--tx);border:1px solid var(--ln)}
+.b.sale{background:var(--bl)}.b.shot{background:var(--ok)}
+.msg{font-size:14px;color:var(--mut);margin-top:8px;min-height:20px}
+.msg.e{color:var(--bad)}.msg.o{color:var(--ok)}
+.q{display:flex;flex-wrap:wrap;gap:6px;max-height:240px;overflow-y:auto}
+.q button{background:var(--bg);color:var(--tx);border:1px solid var(--ln);padding:10px 12px;border-radius:10px;font-size:14px}
+.sc{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px;border-bottom:1px solid var(--ln);text-align:left;white-space:nowrap}
+th{font-size:12px;color:var(--mut)}
+.pend{border:2px solid var(--ac)}
+.hd{display:flex;justify-content:space-between;color:var(--mut);font-size:14px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>🧾 Till - Take Bottles</h1>
+<div class="hd"><span id="dt"></span><span id="cl"></span></div>
+
+<div class="card">
+<div style="display:grid;grid-template-columns:1fr auto;gap:8px">
+<input id="code" type="text" inputmode="numeric" placeholder="Scan or type barcode" autocomplete="off">
+<button class="b" id="add">Add</button></div>
+<div id="msg" class="msg"></div>
+</div>
+
+<div id="pend" class="card pend" hidden></div>
+
+<div class="card"><h2>Find a drink</h2>
+<input id="qs" type="text" placeholder="Search, e.g. smirn" style="margin-bottom:8px">
+<div id="quick" class="q"></div></div>
+
+<div class="card"><h2>Taken today</h2>
+<div class="sc"><table id="live"></table></div>
+<div id="tot" style="margin-top:8px;font-size:15px"></div>
+<button class="b g f" id="undo" style="margin-top:10px">↩ Undo last</button></div>
+
+<div class="card"><h2>Save for the manager</h2>
+<button class="b f" id="xl">⬇ Download Excel</button>
+<div id="xm" class="msg"></div>
+<button class="b g f" id="clr" style="margin-top:10px">Clear today's list (after downloading)</button>
+</div>
+</main>
+
+<script>
+(function(){
+var KEY="till1",$=function(i){return document.getElementById(i);};
+var STAFF=["ERNEST","JONNY","ATO","AKASH","ANDREW","CLIFFORD","EDWARD","ELVIS","JESSEY","NANA AMA","OWUSUA","STELLA","VIGNESH","DINESH","CHEF K"].sort();
+var LOCKED={"AKASH":"9789"};
+var SEED=[["Absolut Vodka","",1000,1],["Amuga Bitter","",200,5],["Amuga Bitter","",500,0],["Amuga Bitter","",700,1,"700 ml"],["Bacardi","",1000,4],["Bacardi","",700,0],["Baileys","",1000,4],["Baileys","",700,7],["Belaire Rosé","",750,11],["Black Label","",700,1],["Campari","",700,0],["Captain Morgan","Dark Rum",1500,1],["Captain Morgan","Dark Rum",700,0],["Captain Morgan","Spiced Rum",1000,1],["Courvoisier","",700,9],["Courvoisier","",1000,1],["Disaronno","",1000,1],["Famous Grouse","",1000,1],["Glenfiddich","",700,6],["Gordon’s Dry Gin","",700,8],["Gordon’s Dry Gin","",1000,1],["Gordon’s Dry Gin","",1500,0],["Gordon’s Pink","",1000,1],["Grey Goose","",700,0],["Haig Club","",700,6],["Hennessy","",700,13],["Jack Daniel’s","",1000,2],["Jack Daniel’s","",700,7],["Jack Daniel’s","Honey",1000,2],["Jägermeister","",700,4],["Jameson","",1000,0],["Jameson","",1500,2],["Jameson","",700,1],["Malibu","",1000,7],["Martell","",700,2],["Mateus","",700,1],["Medinet","",1000,0],["Moët Gold Imperial","",750,7],["Moët Rosé Imperial","",750,8],["Prosecco","",750,9],["Red Wine","",750,45],["Rémy Martin","",700,12],["Rémy Martin XO","",700,1],["Rosé Wine","",750,47],["Sambuca","",700,3],["Smirnoff Vodka","",700,10],["Smirnoff Vodka","",1500,0],["Southern Comfort","",1000,1],["Southern Comfort","",700,1],["Tequila","Blanco",700,3],["Tequila","Reposado",700,7],["Tequila","Sierra",700,9],["White Wine","",750,22],["Wray & Nephew","",700,4]];
+var S={prod:null,bc:{},log:[]};
+try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.prod)S=o;}}catch(e){}
+if(!S.prod){S.prod={};SEED.forEach(function(a,i){S.prod["p"+i]={n:a[0],v:a[1]||"Standard",b:a[2],z:a[4]||""};});}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+function nowT(){var d=new Date();return ("0"+d.getHours()).slice(-2)+":"+("0"+d.getMinutes()).slice(-2);}
+function today(){var d=new Date();return d.getFullYear()+"-"+("0"+(d.getMonth()+1)).slice(-2)+"-"+("0"+d.getDate()).slice(-2);}
+function zl(p){return p.z||(p.b>=1000?(p.b/1000)+" L":p.b===700?"70 cl":p.b+" ml");}
+function dn(p){return p.n+(p.v&&p.v!=="Standard"?" "+p.v:"")+" "+zl(p);}
+function say(t,c){var e=$("msg");e.textContent=t;e.className="msg "+(c||"");}
+function todays(){return S.log.filter(function(l){return l.date===today();});}
+
+function sorted(){return Object.keys(S.prod).sort(function(a,b){return dn(S.prod[a]).localeCompare(dn(S.prod[b]));});}
+
+function renderList(){
+ var L=todays(),C={},tS=0,tH=0,h='<tr><th>Time</th><th>Drink</th><th>Taken by</th><th>Type</th></tr>';
+ L.forEach(function(l){
+  var p=S.prod[l.code]||{n:"?"};
+  if(l.k==="sale")tS++;else tH++;
+  h+='<tr><td>'+esc(l.t)+'</td><td>'+esc(dn(p))+'</td><td>'+esc(l.who)+'</td><td>'+(l.k==="sale"?"Sale":"Shots")+'</td></tr>';
+ });
+ $("live").innerHTML=L.length?h:'<tr><td class="msg">Nothing taken yet today</td></tr>';
+ $("tot").innerHTML='For sale: <b>'+tS+'</b> &nbsp; For shots: <b>'+tH+'</b> &nbsp; Total: <b>'+(tS+tH)+'</b>';
+ $("dt").textContent="📅 "+today();
+ $("cl").textContent=L.length+" taken";
+ save();
+}
+
+var pending=null;
+function ask(key){
+ pending=key;
+ var e=$("pend");
+ var opts='<option value="">Choose name</option>'+STAFF.map(function(n){return '<option value="'+esc(n)+'">'+esc(n)+'</option>';}).join("");
+ e.hidden=false;
+ e.innerHTML='<h2>'+esc(dn(S.prod[key]))+'</h2><label>Name of person taking the bottle</label>'+
+  '<select id="wn" style="margin-bottom:10px">'+opts+'</select>'+
+  '<div id="wpw" hidden><label>Password</label><input id="wp" type="password" inputmode="numeric" placeholder="Password" style="margin-bottom:6px"><div id="wm" class="msg e"></div></div>'+
+  '<div class="g2"><button class="b sale" data-k="sale">For sale</button><button class="b shot" data-k="shots">For shots</button></div>'+
+  '<button class="b g f" data-k="x" style="margin-top:8px">Cancel</button>';
+ $("wn").onchange=function(){
+  var v=$("wn").value;$("wpw").hidden=!LOCKED[v];$("wm").textContent="";
+  if(LOCKED[v]){$("wp").value="";setTimeout(function(){$("wp").focus();},50);}
+ };
+}
+$("pend").onclick=function(e){
+ var b=e.target.closest("[data-k]");if(!b||!pending)return;
+ var k=b.dataset.k;
+ if(k==="x"){$("pend").hidden=true;pending=null;return;}
+ var who=$("wn").value;
+ if(!who){$("wn").focus();return;}
+ if(LOCKED[who]&&(($("wp")&&$("wp").value)||"")!==LOCKED[who]){
+  $("wm").textContent="Wrong password for "+who+".";if($("wp"))$("wp").focus();return;
+ }
+ S.log.push({t:nowT(),date:today(),code:pending,who:who,k:k});
+ var name=dn(S.prod[pending]);
+ $("pend").hidden=true;pending=null;
+ say("✔ "+name+" taken "+(k==="sale"?"for sale":"for shots")+" by "+who,"o");
+ renderList();
+};
+
+function act(key){ask(key);}
+function scan(c){
+ c=String(c||"").trim();if(!c)return;
+ $("pend").hidden=true;
+ var key=S.bc[c]||(S.prod[c]?c:null);
+ if(key){act(key);return;}
+ linkPanel(c);
+}
+function linkPanel(c){
+ var opts=sorted().map(function(k){return '<option value="'+k+'">'+esc(dn(S.prod[k]))+'</option>';}).join("");
+ var e=$("pend");e.hidden=false;
+ e.innerHTML='<h2>New barcode '+esc(c)+'</h2><div class="msg" style="margin:0 0 8px">Which drink is this? It is remembered next time.</div>'+
+  '<select id="ls" style="margin-bottom:10px">'+opts+'</select>'+
+  '<button class="b f" id="lk">Link and continue</button><button class="b g f" id="lc" style="margin-top:8px">Cancel</button>';
+ $("lk").onclick=function(){S.bc[c]=$("ls").value;save();$("pend").hidden=true;act(S.bc[c]);};
+ $("lc").onclick=function(){$("pend").hidden=true;};
+}
+
+$("add").onclick=function(){var v=$("code").value;$("code").value="";scan(v);};
+$("code").onkeydown=function(e){if(e.key==="Enter"){e.preventDefault();$("add").onclick();}};
+function renderQuick(){
+ var f=($("qs").value||"").toLowerCase(),h="";
+ sorted().forEach(function(k){
+  var t=dn(S.prod[k]);
+  if(f&&t.toLowerCase().indexOf(f)<0)return;
+  h+='<button data-q="'+k+'">'+esc(t)+'</button>';
+ });
+ $("quick").innerHTML=h||'<span class="msg">No drinks match.</span>';
+}
+$("quick").onclick=function(e){var b=e.target.closest("[data-q]");if(b)act(b.dataset.q);};
+$("qs").oninput=renderQuick;
+
+$("undo").onclick=function(){
+ var L=S.log,i=-1;
+ for(var j=L.length-1;j>=0;j--){if(L[j].date===today()){i=j;break;}}
+ if(i<0){say("Nothing to undo today.","e");return;}
+ var l=L.splice(i,1)[0];
+ say("Removed: "+dn(S.prod[l.code]||{n:"?",v:"",b:0,z:""}),"");
+ renderList();
+};
+
+var downloads={save:function(o){return new Promise(function(res,rej){
+ var mt="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",blob=new Blob([o.data],{type:mt}),f=null;
+ try{f=new File([blob],o.filename,{type:mt});}catch(e){}
+ if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).then(function(){res();}).catch(function(e){rej({code:e&&e.name==="AbortError"?"declined":"unavailable"});});}
+ else{var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=o.filename;document.body.appendChild(a);a.click();a.remove();res();}
+});}};
+
+$("xl").onclick=function(){
+ if(typeof XLSX==="undefined"){$("xm").textContent="Excel library did not load. Check the connection and reload.";$("xm").className="msg e";return;}
+ var L=todays(),tS=0,tH=0;
+ var rows=[["Date","Time","Drink","Taken by","Type"]];
+ L.forEach(function(l){
+  var p=S.prod[l.code]||{n:"?",v:"",b:0,z:""};
+  if(l.k==="sale")tS++;else tH++;
+  rows.push([l.date,l.t,dn(p),l.who,l.k==="sale"?"For sale":"For shots"]);
+ });
+ rows.push([]);rows.push(["Total for sale",tS]);rows.push(["Total for shots",tH]);rows.push(["Total",tS+tH]);
+ var wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet(rows);
+ ws["!cols"]=[{wch:12},{wch:8},{wch:30},{wch:14},{wch:12}];
+ XLSX.utils.book_append_sheet(wb,ws,"Till takes");
+ var buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});
+ downloads.save({filename:"till-takes-"+today()+".xlsx",data:buf}).then(function(){$("xm").textContent="Saved.";$("xm").className="msg o";})
+ .catch(function(e){$("xm").textContent=(e&&e.code==="declined")?"Save cancelled.":"Could not save the file.";$("xm").className="msg e";});
+};
+
+$("clr").onclick=function(){
+ if(!confirm("Clear today's list? Download the Excel first."))return;
+ S.log=S.log.filter(function(l){return l.date!==today();});
+ renderList();say("Today's list cleared.","o");
+};
+
+renderQuick();renderList();
+})();
+</script>
+</body>
+</html>
